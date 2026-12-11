@@ -816,15 +816,22 @@
       }
     }
 
+    function resume() {
+      if (!ac) return;
+      if (ac.state === "suspended") ac.resume().catch(() => {});
+    }
+
     return {
       start() {
         if (!ac) {
-          ac = new (window.AudioContext || window.webkitAudioContext)();
+          const AC = window.AudioContext || window.webkitAudioContext;
+          ac = new AC();
           master = ac.createGain();
           master.gain.value = 0.0;
           master.connect(ac.destination);
         }
-        ac.resume();
+        resume();
+        if (ac.resume) ac.resume().catch(() => {});
         master.gain.cancelScheduledValues(ac.currentTime);
         master.gain.setTargetAtTime(0.55, ac.currentTime, 0.4);
         if (!timer) {
@@ -840,9 +847,15 @@
         master.gain.setTargetAtTime(0.0, ac.currentTime, 0.25);
         clearInterval(timer);
         timer = null;
-      }
+      },
+      unlock: resume
     };
   })();
+
+  /* 手机浏览器：首次触摸/点击时解锁音频上下文，避免被自动播放策略挂起 */
+  ["pointerdown", "touchstart"].forEach(evt =>
+    window.addEventListener(evt, () => Music.unlock(), { passive: true })
+  );
 
   /* ================= 按钮 ================= */
   const btnRotate = document.getElementById("btnRotate");
